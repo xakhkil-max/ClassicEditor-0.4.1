@@ -65,6 +65,9 @@ fun ClassicEditorApp() {
     var exporting by remember { mutableStateOf(false) }
     var exportStatus by remember { mutableStateOf("Ready") }
     var selectedTool by remember { mutableStateOf("Media") }
+    var overlayText by remember { mutableStateOf("") }
+    var showTextDialog by remember { mutableStateOf(false) }
+    var playbackSpeed by remember { mutableFloatStateOf(1f) }
 
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -75,6 +78,7 @@ fun ClassicEditorApp() {
             player = ExoPlayer.Builder(context).build().also {
                 it.setMediaItem(MediaItem.fromUri(uri))
                 it.prepare()
+                it.setPlaybackSpeed(playbackSpeed)
                 it.addListener(object : Player.Listener {
                     override fun onPlaybackStateChanged(state: Int) {
                         if (state == Player.STATE_READY) {
@@ -115,7 +119,7 @@ fun ClassicEditorApp() {
             return
         }
         exporting = true
-        exportStatus = "Preparing export鈥�"
+        exportStatus = "Preparing export…"
         val output = File(context.cacheDir, "classic_editor_${System.currentTimeMillis()}.mp4")
         val clippedItem = MediaItem.Builder()
             .setUri(source)
@@ -136,7 +140,7 @@ fun ClassicEditorApp() {
                     val dest = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
                     if (dest != null) {
                         context.contentResolver.openOutputStream(dest)?.use { out -> output.inputStream().use { it.copyTo(out) } }
-                        exportStatus = "Export complete 鈥� saved in Movies/ClassicEditor"
+                        exportStatus = "Export complete — saved in Movies/ClassicEditor"
                         Toast.makeText(context, exportStatus, Toast.LENGTH_LONG).show()
                     } else {
                         exportStatus = "Export finished, but could not save to gallery."
@@ -155,7 +159,7 @@ fun ClassicEditorApp() {
                 Toast.makeText(context, exportStatus, Toast.LENGTH_LONG).show()
             }
         }).build()
-        exportStatus = "Exporting trimmed video鈥�"
+        exportStatus = "Exporting trimmed video…"
         transformer.start(EditedMediaItem.Builder(clippedItem).build(), output.absolutePath)
     }
 
@@ -181,12 +185,23 @@ fun ClassicEditorApp() {
                         Text("Preview Window", color = Color.White, fontWeight = FontWeight.SemiBold)
                         Text("Import a video to begin", color = Muted, fontSize = 12.sp)
                         Button(onClick = { videoPicker.launch(arrayOf("video/*")) }, colors = ButtonDefaults.buttonColors(containerColor = Accent)) {
-                            Text("锛� Add Video", color = Color.Black)
+                            Text("＋ Add Video", color = Color.Black)
                         }
                     }
                 } else {
                     AndroidView(factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } },
                         update = { it.player = player }, modifier = Modifier.fillMaxSize())
+                    if (overlayText.isNotBlank()) {
+                        Text(
+                            text = overlayText,
+                            color = Color.White,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.align(Alignment.TopCenter).padding(18.dp)
+                                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -205,9 +220,23 @@ fun ClassicEditorApp() {
                 Spacer(Modifier.height(7.dp))
                 TrackRow("VIDEO", "Main clip", Accent)
                 TrackRow("AUDIO", if (audioUri == null) "+ Add audio" else "Audio selected", Color(0xFFB58AE8))
-                TrackRow("LAYER", "Text / image layers (next milestone)", Color(0xFFE5B85C))
+                TrackRow("TEXT", if (overlayText.isBlank()) "＋ Add preview text" else overlayText, Color(0xFFE5B85C))
                 if (cutPoints.isNotEmpty()) {
                     Text("Split markers: " + cutPoints.joinToString { timeLabel(it) }, color = Accent, fontSize = 10.sp)
+                }
+                Spacer(Modifier.height(7.dp))
+                Text("PLAYBACK SPEED", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0.5f, 1f, 1.5f, 2f).forEach { speed ->
+                        FilterChip(
+                            selected = playbackSpeed == speed,
+                            onClick = {
+                                playbackSpeed = speed
+                                player?.setPlaybackSpeed(speed)
+                            },
+                            label = { Text("${speed}x", fontSize = 10.sp) }
+                        )
+                    }
                 }
                 Spacer(Modifier.height(7.dp))
                 Text("TRIM RANGE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -227,9 +256,30 @@ fun ClassicEditorApp() {
                 ToolButton(Modifier.weight(1f), "Audio", Icons.Default.MusicNote, selectedTool == "Audio") { selectedTool = "Audio"; audioPicker.launch(arrayOf("audio/*")) }
                 ToolButton(Modifier.weight(1f), "Split", Icons.Default.ContentCut, selectedTool == "Split") { selectedTool = "Split"; splitAtPlayhead() }
                 ToolButton(Modifier.weight(1f), "Trim", Icons.Default.Tune, selectedTool == "Trim") { selectedTool = "Trim"; Toast.makeText(context, "Adjust the Start and End sliders above.", Toast.LENGTH_SHORT).show() }
+                ToolButton(Modifier.weight(1f), "Text", Icons.Default.TextFields, selectedTool == "Text") { selectedTool = "Text"; showTextDialog = true }
             }
-            Text("v0.3 鈥� Trim and MP4 export implemented 鈥� Audio mixing and layer editing planned",
+            Text("v0.4 • Trim/export • Preview text layer • Playback speed preview",
                 color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 5.dp))
+        }
+        if (showTextDialog) {
+            AlertDialog(
+                onDismissRequest = { showTextDialog = false },
+                title = { Text("Preview text layer") },
+                text = {
+                    OutlinedTextField(
+                        value = overlayText,
+                        onValueChange = { overlayText = it },
+                        label = { Text("Text shown over preview") },
+                        singleLine = false
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { showTextDialog = false }) { Text("Done") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { overlayText = ""; showTextDialog = false }) { Text("Clear") }
+                }
+            )
         }
     }
 }
