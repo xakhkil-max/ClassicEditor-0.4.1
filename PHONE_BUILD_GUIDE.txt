@@ -1,0 +1,30 @@
+CLASSIC EDITOR v0.3 — PHONE BUILD GUIDE
+
+This is an original Android video-editor starter project, not KineMaster and not a modified KineMaster APK. It uses no INTERNET permission and its basic editing/export workflow is designed to work locally.
+
+CURRENT FEATURES
+- Pick a local video with Android's document picker.
+- Preview/play video.
+- Set trim start/end.
+- Export the selected range to MP4 in Movies/ClassicEditor.
+- Choose an audio file (selection only; audio mixing is not implemented).
+- Add split markers (markers only; physical cutting/rearranging is not implemented).
+
+BUILD FROM AN ANDROID PHONE
+1. Sign in to GitHub in Chrome.
+2. Create a PRIVATE repository named ClassicEditor.
+3. Extract this ZIP on your phone.
+4. Upload the CONTENTS of the ClassicEditor_v0_3 folder to the repository root. Include the hidden .github/workflows/build-apk.yml file.
+5. Commit the files to the main branch.
+6. Open the repository's Actions tab. Select “Build Classic Editor APK” and tap “Run workflow”.
+7. Wait for the run to finish successfully. Open the run and download the “Classic-Editor-debug-APK” artifact.
+8. Extract the downloaded artifact ZIP and install app-debug.apk. Android may ask you to allow installs from your browser/file manager.
+
+IMPORTANT
+- This environment has not compiled or tested this project. A successful GitHub Actions run is required before an APK exists.
+- If the workflow fails, open the run, copy the first red error message, and use it to fix the project.
+- Debug APK is for testing, not Play Store release.
+
+LIMITATIONS
+- This is an early prototype, not a full KineMaster replacement.
+- Audio mixing, text/image layers, real split/cut/rearrange, transitions, and advanced effects are not implemented yet.
